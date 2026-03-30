@@ -1,0 +1,65 @@
+# IL-13 Cyclic Binder — End-to-End BoltzGen Pipeline
+#
+# This design spec replicates the manual IL-13 binder campaign
+# (exp5_interface_expand_l60) as a single boltzgen end-to-end run.
+#
+# Run with:
+#
+#   boltzgen run example/cyclic_peptide_e2e/il13_cyclic.yaml \
+#     --output output/il13_cyclic \
+#     --protocol protein-anything \
+#     --num_designs 10000 \
+#     --inverse_fold_num_sequences 10 \
+#     --inverse_fold_avoid "C" \
+#     --budget 30 \
+#     --refolding_rmsd_threshold 2.5 \
+#     --additional_filters \
+#       "bb_target_aligned_rmsd_design<4" \
+#       "design_to_target_iptm>0.5" \
+#     --config backbone_filtering \
+#       orientation_enabled=true \
+#       sasa_enabled=true \
+#       terminal_ss_enabled=true \
+#     --config filtering \
+#       filter_cysteine=true \
+#       peptide_type=cyclic \
+#     --config analysis \
+#       liability_analysis=true \
+#       liability_peptide_type=cyclic \
+#       compute_lddts=true
+#
+# Pipeline steps executed (in order):
+#   1. design             — Generate 10,000 cyclic backbone scaffolds
+#   2. backbone_filtering — Reject backbones with buried/helical/interface-facing termini
+#   3. inverse_folding    — Design 10 sequences per passing backbone (no Cys)
+#   4. folding            — Refold each design+target complex with Boltz-2 (5 samples)
+#   5. design_folding     — Refold each design alone (checks fold stability without target)
+#   6. analysis           — Compute RMSD, ipTM, ipSAE, SASA, liabilities, contacts
+#   7. filtering          — Hard filters + diversity-weighted ranking → top 30
+
+entities:
+  # Cyclic binder: Cys + 4 loop + 52 core + 4 loop = 61 residues
+  # The leading Cys is fixed (forms disulfide for cyclization).
+  # Terminal loops (2..5 and 56..60) are constrained to coil/loop SS
+  # to keep the cyclization junction flexible.
+  - protein:
+      id: A
+      sequence: C4 47 4
+      cyclic: true
+      secondary_structure:
+        loop: 2..5,51..55
+
+  # Target: IL-13 from AlphaFold3 predicted structure
+  # Chain A is included as the target.
+  # Binding site residues define the epitope for:
+  #   - Backbone filter orientation check (cyclization away from epitope)
+  #   - Boltzgen conditioning (design toward these residues)
+  - file:
+      path: targets/IL13_AF3_B.cif
+      include:
+        - chain:
+            id: B
+      binding_types:
+        - chain:
+            id: B
+            binding: 97,4,100,101,7,8,11,93,94
