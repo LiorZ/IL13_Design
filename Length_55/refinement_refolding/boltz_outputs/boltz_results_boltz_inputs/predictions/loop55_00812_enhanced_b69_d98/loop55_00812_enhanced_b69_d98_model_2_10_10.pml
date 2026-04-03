@@ -1,0 +1,8 @@
+# Chn1 Chn2  PAE Dist  Type   ipSAE    ipSAE_d0chn ipSAE_d0dom  ipTM_af  ipTM_d0chn     pDockQ     pDockQ2    LIS      n0res  n0chn  n0dom   d0res   d0chn   d0dom  nres1   nres2   dist1   dist2  Model
+# A    B     10   10   asym  0.383976    0.643571    0.636367    0.739    0.643571      0.1606     0.5400     0.4631      64    161    156    2.74    4.73    4.65     92      64      13      16   /Users/lior/Projects/exp1_full_20260222/Length_55/refinement_refolding/boltz_outputs/boltz_results_boltz_inputs/predictions/loop55_00812_enhanced_b69_d98/loop55_00812_enhanced_b69_d98_model_2
+alias color_A_B, color gray80, all; color magenta, chain  A and resi 1-28+33-73+75-97; color marine, chain  B and resi 1-64
+
+# B    A     10   10   asym  0.428752    0.558137    0.553678    0.806    0.558137      0.1606     0.5719     0.5119      97    161    158    3.59    4.73    4.68     61      97      16      13   /Users/lior/Projects/exp1_full_20260222/Length_55/refinement_refolding/boltz_outputs/boltz_results_boltz_inputs/predictions/loop55_00812_enhanced_b69_d98/loop55_00812_enhanced_b69_d98_model_2
+# A    B     10   10   max   0.428752    0.643571    0.636367    0.806    0.643571      0.1606     0.5719     0.4875      97    161    156    3.59    4.73    4.65     97      64      13      16   /Users/lior/Projects/exp1_full_20260222/Length_55/refinement_refolding/boltz_outputs/boltz_results_boltz_inputs/predictions/loop55_00812_enhanced_b69_d98/loop55_00812_enhanced_b69_d98_model_2
+alias color_B_A, color gray80, all; color marine, chain  B and resi 2-62; color magenta, chain  A and resi 1-97
+

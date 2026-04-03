@@ -1,17 +1,17 @@
 entities:
   - protein:
       id: B
-      sequence: C4 52 4
+      sequence: C4 55 4
       cyclic: true
       secondary_structure:
-        loop: 2..5,56..60
+        loop: 2..5,61..64
 
   - file:
-      path: targets/IL13_AF3.cif
+      path: 4i77.cif
       include:
         - chain:
-            id: A
+            id: C
       binding_types:
         - chain:
-            id: A
-            binding: 97,4,100,101,7,8,11,93,94
+            id: C
+            binding: 96,100,103,104,10,106,107,13,17,92

@@ -110,7 +110,7 @@ Both sub-checks must pass.
 | `--min-distance` | 10.0 | Minimum terminal-to-hotspot CA distance (Angstroms) |
 | `--orient-n-terminal` | 4 | Number of terminal residues for distance check |
 
-**Note on `--binding-residues`**: These are target-specific. For IL-13 (IL13_AF3), residues 14, 104, 107 define the binding hotspot. For a different target, you must update these to reflect the relevant interface residues.
+**Note on `--binding-residues`**: These are target-specific. For IL-13 (PDB 4I77), residues 14, 104, 107 define the binding hotspot. For a different target, you must update these to reflect the relevant interface residues.
 
 **Typical Pass Rate**: 20–27%
 
@@ -362,7 +362,7 @@ Glycine has no CB atom, so the ray test is skipped for glycine terminals (return
 ### Binding Hotspot Residues
 
 The `--binding-residues` parameter defines which target residues constitute the binding interface. These are target-specific:
-- **IL-13 (IL13_AF3)**: residues 14, 104, 107 (key contact residues for binder design)
+- **IL-13 (4I77)**: residues 14, 104, 107 (key contact residues for binder design)
 - For other targets: identify interface residues from co-crystal structures or computational analysis
 
 ---

@@ -5,8 +5,7 @@ Usage:
         --scores-dir Length_55/refinement_scores/scores \
         --output-dir Length_55/refinement_refolding \
         --top-k 1000 \
-        --loop-prefix loop55 \
-        --target-cif targets/IL13_AF3.cif
+        --loop-prefix loop55
 """
 
 import argparse
@@ -14,81 +13,10 @@ import csv
 import os
 from pathlib import Path
 
-THREE_TO_ONE = {
-    "ALA": "A", "ARG": "R", "ASN": "N", "ASP": "D", "CYS": "C",
-    "GLN": "Q", "GLU": "E", "GLY": "G", "HIS": "H", "ILE": "I",
-    "LEU": "L", "LYS": "K", "MET": "M", "PHE": "F", "PRO": "P",
-    "SER": "S", "THR": "T", "TRP": "W", "TYR": "Y", "VAL": "V",
-}
-
-
-def parse_sequence_from_cif(cif_path, chain_id=None):
-    """Extract protein sequence from _entity_poly_seq records in a CIF file."""
-    chain_to_entity = {}
-    entity_residues = {}
-
-    with open(cif_path) as f:
-        lines = f.readlines()
-
-    i = 0
-    while i < len(lines):
-        line = lines[i].strip()
-        if line == "_entity_poly.entity_id":
-            entity_id = None
-            strand_id = None
-            while i < len(lines):
-                line = lines[i].strip()
-                if line.startswith("_entity_poly.entity_id"):
-                    entity_id = lines[i].split()[-1].strip()
-                elif line.startswith("_entity_poly.pdbx_strand_id"):
-                    strand_id = lines[i].split()[-1].strip()
-                elif line.startswith("#") or (not line.startswith("_entity_poly.")):
-                    break
-                i += 1
-            if entity_id and strand_id:
-                for ch in strand_id.split(","):
-                    chain_to_entity[ch.strip()] = entity_id
-            continue
-        i += 1
-
-    i = 0
-    while i < len(lines):
-        line = lines[i].strip()
-        if line == "loop_" and i + 1 < len(lines) and "_entity_poly_seq." in lines[i + 1]:
-            i += 1
-            col_names = []
-            while i < len(lines) and lines[i].strip().startswith("_entity_poly_seq."):
-                col_names.append(lines[i].strip().split(".")[-1])
-                i += 1
-            eid_idx = col_names.index("entity_id")
-            mon_idx = col_names.index("mon_id")
-            num_idx = col_names.index("num")
-            while i < len(lines) and not lines[i].strip().startswith("#"):
-                parts = lines[i].split()
-                if len(parts) >= len(col_names):
-                    eid = parts[eid_idx]
-                    mon = parts[mon_idx]
-                    num = int(parts[num_idx])
-                    one = THREE_TO_ONE.get(mon, "X")
-                    entity_residues.setdefault(eid, []).append((num, one))
-                i += 1
-            break
-        i += 1
-
-    if not entity_residues:
-        raise ValueError(f"No _entity_poly_seq records found in {cif_path}")
-
-    if chain_id and chain_to_entity:
-        target_entity = chain_to_entity.get(chain_id)
-        if target_entity and target_entity in entity_residues:
-            residues = entity_residues[target_entity]
-        else:
-            raise ValueError(f"Chain {chain_id} not found in {cif_path}")
-    else:
-        residues = next(iter(entity_residues.values()))
-
-    residues.sort(key=lambda x: x[0])
-    return "".join(r[1] for r in residues)
+IL13_SEQUENCE = (
+    "TALRELIEELVNITQPLCNGSMVWSINLTAGMYCAALESLINVSGCSAIEKTQRMLSGFCPHK"
+    "VSAGQFSSLHVRDTKIEVAQFVKDLLLHLKKLFR"
+)
 
 YAML_TEMPLATE = """\
 sequences:
@@ -101,9 +29,9 @@ sequences:
     sequence: {binder_seq}
     msa: empty
 templates:
-- cif: /root/IL13_AF3.cif
+- cif: /root/4i77.cif
   chain_id: A
-  template_id: A
+  template_id: C
 """
 
 BACKBONES = [
@@ -121,13 +49,7 @@ def main():
     parser.add_argument("--output-dir", required=True)
     parser.add_argument("--top-k", type=int, default=1000)
     parser.add_argument("--loop-prefix", default="loop55")
-    parser.add_argument("--target-cif", type=Path, default=Path("targets/IL13_AF3.cif"),
-                        help="Path to target CIF file to parse the target sequence from.")
     args = parser.parse_args()
-
-    target_cif = args.target_cif.resolve()
-    il13_sequence = parse_sequence_from_cif(target_cif)
-    print(f"Parsed target sequence ({len(il13_sequence)} residues) from {target_cif}")
 
     scores_dir = Path(args.scores_dir)
     output_dir = Path(args.output_dir)
@@ -180,7 +102,7 @@ def main():
 
             with open(yaml_path, "w") as yf:
                 yf.write(YAML_TEMPLATE.format(
-                    target_seq=il13_sequence,
+                    target_seq=IL13_SEQUENCE,
                     binder_seq=row["sequence"],
                 ))
 

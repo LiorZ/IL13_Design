@@ -47,8 +47,8 @@ declare -a MODELS=(
     "enhanced|ligand_mpnn|${ENHANCED_CKPT}"
 )
 
-# Get all backbone CIFs (exclude the target IL13_AF3.cif)
-BACKBONES=($(ls "$BACKBONE_DIR"/*.cif 2>/dev/null | grep -v "IL13_AF3" | sort))
+# Get all backbone CIFs (exclude the target 4i77.cif)
+BACKBONES=($(ls "$BACKBONE_DIR"/*.cif 2>/dev/null | grep -v "4i77" | sort))
 TOTAL=${#BACKBONES[@]}
 echo "Found $TOTAL backbones to process"
 echo "Generating $BATCH_SIZE x $N_BATCHES = $((BATCH_SIZE * N_BATCHES)) seqs per backbone per model"
@@ -86,7 +86,6 @@ for model_config in "${MODELS[@]}"; do
             --structure_path "$backbone" \
             --out_directory "$MODEL_OUT" \
             --fixed_residues "$FIXED_RES" \
-            --omit '["CYS"]' \
             --batch_size "$BATCH_SIZE" \
             --number_of_batches "$N_BATCHES" \
             --temperature "$TEMPERATURE" \

@@ -1,0 +1,26 @@
+Found 11370 design directories in Length_55/boltz_outputs/predictions
+Loading 10233 backbone scaffolds from Length_55/passing_scaffolds
+  Loaded 10233/10233 backbone CIFs
+  Processing 1/11370: loop55_00011_enhmpnn_00
+  Processing 1000/11370: loop55_11431_enhmpnn_09
+  Processing 2000/11370: loop55_18629_protmpnn_09
+  Processing 3000/11370: loop55_27354_solmpnn_09
+  Processing 4000/11370: loop55_34874_enhmpnn_09
+  Processing 5000/11370: loop55_43470_protmpnn_09
+  Processing 6000/11370: loop55_54699_solmpnn_09
+  Processing 7000/11370: loop55_65268_enhmpnn_09
+  Processing 8000/11370: loop55_73633_protmpnn_09
+  Processing 9000/11370: loop55_81020_solmpnn_09
+  Processing 10000/11370: loop55_88603_enhmpnn_09
+  Processing 11000/11370: loop55_95825_protmpnn_09
+
+Done! 11370 designs extracted (0 errors)
+Saved to Length_55/all_confidence_metrics.csv
+
+Metric summary:
+  iptm: mean=0.324, median=0.298, min=0.082, max=0.884
+  confidence_score: mean=0.732, median=0.738, min=0.533, max=0.929
+  complex_plddt: mean=0.834, median=0.846, min=0.602, max=0.947
+  nc_distance: mean=8.414, median=5.936, min=3.177, max=92.838
+  complex_rmsd: mean=35.482, median=35.750, min=5.304, max=63.532
+  internal_rmsd: mean=9.842, median=10.557, min=0.461, max=25.257

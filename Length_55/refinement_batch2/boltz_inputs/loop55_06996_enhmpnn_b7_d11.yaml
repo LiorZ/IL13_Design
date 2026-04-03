@@ -1,0 +1,13 @@
+sequences:
+- protein:
+    id: A
+    sequence: TALRELIEELVNITQPLCNGSMVWSINLTAGMYCAALESLINVSGCSAIEKTQRMLSGFCPHKVSAGQFSSLHVRDTKIEVAQFVKDLLLHLKKLFR
+    msa: empty
+- protein:
+    id: B
+    sequence: CAPGETVTVEAPVIVEAPGGTGLALPDGEVIQPPSAEIKVDGDKVTITAKAPVTVTTVDGERIE
+    msa: empty
+templates:
+- cif: /root/4i77.cif
+  chain_id: A
+  template_id: C

@@ -1,0 +1,6 @@
+
+Chn1 Chn2  PAE Dist  Type   ipSAE    ipSAE_d0chn ipSAE_d0dom  ipTM_af  ipTM_d0chn     pDockQ     pDockQ2    LIS       n0res  n0chn  n0dom   d0res   d0chn   d0dom  nres1   nres2   dist1   dist2  Model
+A    B     10   10   asym  0.591148    0.805861    0.804900    0.794    0.805861      0.1643     0.6466     0.5544      64    161    160    2.74    4.73    4.71     96      64      17      20   /Users/lior/Projects/exp1_full_20260222/Length_55/refinement_refolding/boltz_outputs/boltz_results_boltz_inputs/predictions/loop55_00812_enhanced_b60_d75/loop55_00812_enhanced_b60_d75_model_0
+B    A     10   10   asym  0.583412    0.701640    0.697844    0.861    0.701640      0.1643     0.6623     0.6181      97    161    158    3.59    4.73    4.68     61      97      20      17   /Users/lior/Projects/exp1_full_20260222/Length_55/refinement_refolding/boltz_outputs/boltz_results_boltz_inputs/predictions/loop55_00812_enhanced_b60_d75/loop55_00812_enhanced_b60_d75_model_0
+A    B     10   10   max   0.591148    0.805861    0.804900    0.861    0.805861      0.1643     0.6623     0.5862      64    161    160    2.74    4.73    4.71     97      64      17      20   /Users/lior/Projects/exp1_full_20260222/Length_55/refinement_refolding/boltz_outputs/boltz_results_boltz_inputs/predictions/loop55_00812_enhanced_b60_d75/loop55_00812_enhanced_b60_d75_model_0
+

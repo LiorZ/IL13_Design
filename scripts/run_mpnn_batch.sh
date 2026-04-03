@@ -25,11 +25,9 @@ NOISE=0.15
 N_BATCHES=10
 TEMPERATURE=0.1
 
-# Build fixed residues string: A1 (leading Cys) + all of chain B (IL-13 target)
-# Note: BoltzGen CIF uses residues 1-N for chain B; verify with:
-#   grep "^ATOM" <backbone.cif> | awk '$4=="CA" && $7=="B" {print $9}' | sort -n | tail -1
+# Build fixed residues string: A1 (leading Cys) + all of chain B (IL-13 target, residues 7-107)
 FIXED_RES="A1"
-for i in $(seq 1 101); do
+for i in $(seq 7 107); do
     FIXED_RES="$FIXED_RES,B$i"
 done
 
@@ -40,7 +38,7 @@ declare -a MODELS=(
     "enhanced|ligand_mpnn|${ENHANCED_CKPT}"
 )
 
-# Get all backbone CIFs (exclude the target IL13_AF3.cif)
+# Get all backbone CIFs (exclude the target 4i77.cif)
 BACKBONES=($(ls "$BACKBONE_DIR"/design_*.cif 2>/dev/null | sort))
 TOTAL=${#BACKBONES[@]}
 echo "Found $TOTAL backbones to process"
@@ -73,7 +71,6 @@ for model_config in "${MODELS[@]}"; do
             --structure_path "$backbone" \
             --out_directory "$MODEL_OUT" \
             --fixed_residues "$FIXED_RES" \
-            --omit '["CYS"]' \
             --number_of_batches "$N_BATCHES" \
             --temperature "$TEMPERATURE" \
             --structure_noise "$NOISE" \
