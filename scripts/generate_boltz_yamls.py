@@ -1,16 +1,16 @@
 """Generate Boltz-2 refolding YAMLs from MPNN-designed sequences.
 
-Parses the target sequence from the target CIF structure file.
-MPNN output: Chain A = binder (cyclic), Chain B = target.
+Uses 4i77 chain Z (IL-13, 97 residues) as target.
+MPNN output: Chain A = binder (cyclic), Chain B = target (97 res).
 MPNN concatenates chains A+B without separator.
+Target chain always starts with 'TALRELIEELV'.
 
 Also compiles mpnn_scores.csv from FASTA headers.
 
 Usage:
     python generate_boltz_yamls.py \
         --length-dir Length_50 \
-        --loop-prefix loop50 \
-        --target-cif targets/IL13_AF3.cif
+        --loop-prefix loop50
 """
 
 import argparse
@@ -18,93 +18,11 @@ import csv
 import re
 from pathlib import Path
 
-THREE_TO_ONE = {
-    "ALA": "A", "ARG": "R", "ASN": "N", "ASP": "D", "CYS": "C",
-    "GLN": "Q", "GLU": "E", "GLY": "G", "HIS": "H", "ILE": "I",
-    "LEU": "L", "LYS": "K", "MET": "M", "PHE": "F", "PRO": "P",
-    "SER": "S", "THR": "T", "TRP": "W", "TYR": "Y", "VAL": "V",
-}
-
-
-def parse_sequence_from_cif(cif_path, chain_id=None):
-    """Extract protein sequence from _entity_poly_seq records in a CIF file.
-
-    If chain_id is given, only that chain's entity is returned.
-    Otherwise returns the first (or only) polymer entity.
-    """
-    # First, map chain -> entity_id from _entity_poly if available
-    chain_to_entity = {}
-    entity_residues = {}  # entity_id -> [(num, one_letter)]
-
-    with open(cif_path) as f:
-        lines = f.readlines()
-
-    # Parse _entity_poly for chain mapping
-    i = 0
-    while i < len(lines):
-        line = lines[i].strip()
-        if line == "_entity_poly.entity_id":
-            # Single-value style
-            entity_id = None
-            strand_id = None
-            while i < len(lines):
-                line = lines[i].strip()
-                if line.startswith("_entity_poly.entity_id"):
-                    entity_id = lines[i].split()[-1].strip()
-                elif line.startswith("_entity_poly.pdbx_strand_id"):
-                    strand_id = lines[i].split()[-1].strip()
-                elif line.startswith("#") or (not line.startswith("_entity_poly.")):
-                    break
-                i += 1
-            if entity_id and strand_id:
-                for ch in strand_id.split(","):
-                    chain_to_entity[ch.strip()] = entity_id
-            continue
-        i += 1
-
-    # Parse _entity_poly_seq loop
-    i = 0
-    while i < len(lines):
-        line = lines[i].strip()
-        if line == "loop_" and i + 1 < len(lines) and "_entity_poly_seq." in lines[i + 1]:
-            # Read column names
-            i += 1
-            col_names = []
-            while i < len(lines) and lines[i].strip().startswith("_entity_poly_seq."):
-                col_names.append(lines[i].strip().split(".")[-1])
-                i += 1
-            eid_idx = col_names.index("entity_id")
-            mon_idx = col_names.index("mon_id")
-            num_idx = col_names.index("num")
-            # Read data rows
-            while i < len(lines) and not lines[i].strip().startswith("#"):
-                parts = lines[i].split()
-                if len(parts) >= len(col_names):
-                    eid = parts[eid_idx]
-                    mon = parts[mon_idx]
-                    num = int(parts[num_idx])
-                    one = THREE_TO_ONE.get(mon, "X")
-                    entity_residues.setdefault(eid, []).append((num, one))
-                i += 1
-            break
-        i += 1
-
-    if not entity_residues:
-        raise ValueError(f"No _entity_poly_seq records found in {cif_path}")
-
-    # Pick the right entity
-    if chain_id and chain_to_entity:
-        target_entity = chain_to_entity.get(chain_id)
-        if target_entity and target_entity in entity_residues:
-            residues = entity_residues[target_entity]
-        else:
-            raise ValueError(f"Chain {chain_id} not found in {cif_path}")
-    else:
-        residues = next(iter(entity_residues.values()))
-
-    residues.sort(key=lambda x: x[0])
-    return "".join(r[1] for r in residues)
-
+# IL-13 sequence from 4i77 chain Z (97 residues)
+IL13_SEQUENCE = (
+    "TALRELIEELVNITQPLCNGSMVWSINLTAGMYCAALESLINVSGCSAIEKTQRMLSGFC"
+    "PHKVSAGQFSSLHVRDTKIEVAQFVKDLLLHLKKLFR"
+)
 
 # Map directory names to short method IDs
 METHOD_MAP = {
@@ -126,8 +44,12 @@ sequences:
 templates:
 - cif: {template_cif}
   chain_id: A
-  template_id: A
+  template_id: C
 """
+
+# Target chain start marker for splitting concatenated FASTA
+TARGET_START = "TALRELIEELV"
+
 
 def parse_mpnn_fasta(fasta_path):
     """Parse an MPNN FASTA file into a list of {header, sequence} dicts."""
@@ -156,7 +78,7 @@ def parse_mpnn_fasta(fasta_path):
     return sequences
 
 
-def extract_binder_sequence(entry, target_sequence):
+def extract_binder_sequence(entry):
     """Extract the binder (chain A) sequence from Foundry MPNN output."""
     seq = entry["sequence"]
 
@@ -164,13 +86,11 @@ def extract_binder_sequence(entry, target_sequence):
         chains = seq.split("/")
         return chains[0]
 
-    # Use the first 11 residues of the target as a start marker
-    target_start = target_sequence[:11]
-    idx = seq.find(target_start)
+    idx = seq.find(TARGET_START)
     if idx > 0:
         return seq[:idx]
 
-    target_len = len(target_sequence)
+    target_len = len(IL13_SEQUENCE)
     if len(seq) > target_len:
         return seq[:len(seq) - target_len]
 
@@ -192,9 +112,26 @@ def extract_mpnn_score(header):
 
 
 def backbone_num_from_name(name):
-    """Extract the 5-digit backbone number from filename."""
+    """Extract a unique backbone identifier from filename.
+
+    Handles batch-prefixed names like 'batch1_design_00115' → 'b1_00115'
+    and plain names like 'design_00115' → '00115'.
+    """
+    # Match batch-prefixed: batch1_design_00115
+    match = re.match(r"batch(\d+)_design_(\d{5})", name)
+    if match:
+        return f"b{match.group(1)}_{match.group(2)}"
+    # Fallback: extract any 5-digit number
     match = re.search(r"(\d{5})", name)
     return match.group(1) if match else name
+
+
+def batch_num_from_header(header):
+    """Extract batch number from FASTA header."""
+    match = re.search(r"_b(\d+)_d\d+", header)
+    if match:
+        return f"{int(match.group(1)):02d}"
+    return "00"
 
 
 def main():
@@ -211,11 +148,7 @@ def main():
         help="Prefix for design IDs (e.g. loop50, loop55).",
     )
     parser.add_argument(
-        "--target-cif", type=Path, default=Path("targets/IL13_AF3.cif"),
-        help="Path to target CIF file to parse the target sequence from.",
-    )
-    parser.add_argument(
-        "--template-cif", type=str, default="/root/IL13_AF3.cif",
+        "--template-cif", type=str, default="/root/4i77.cif",
         help="Path to target template CIF on the compute instance.",
     )
     parser.add_argument(
@@ -226,15 +159,7 @@ def main():
         "--out-dir", type=str, default="boltz_inputs",
         help="Name of Boltz YAML output subdirectory within length-dir.",
     )
-    parser.add_argument(
-        "--max-per-file", type=int, default=None,
-        help="Max sequences to process per FASTA file. Default: all.",
-    )
     args = parser.parse_args()
-
-    target_cif = args.target_cif.resolve()
-    il13_sequence = parse_sequence_from_cif(target_cif)
-    print(f"Parsed target sequence ({len(il13_sequence)} residues) from {target_cif}")
 
     length_dir = args.length_dir.resolve()
     seq_dir = length_dir / args.mpnn_dir
@@ -261,20 +186,19 @@ def main():
         for fasta_path in fasta_files:
             bb_num = backbone_num_from_name(fasta_path.stem)
             entries = parse_mpnn_fasta(fasta_path)
-            if args.max_per_file is not None:
-                entries = entries[:args.max_per_file]
 
-            for seq_idx, entry in enumerate(entries):
-                binder_seq = extract_binder_sequence(entry, il13_sequence)
+            for entry in entries[:10]:
+                binder_seq = extract_binder_sequence(entry)
                 if binder_seq[0] != "C":
-                    print(f"WARNING: {fasta_path.stem} entry {seq_idx} "
+                    print(f"WARNING: {fasta_path.stem} batch {entry['header']} "
                           f"starts with {binder_seq[0]}, not C — forcing Cys")
                     binder_seq = "C" + binder_seq[1:]
                 mpnn_score = extract_mpnn_score(entry["header"])
-                design_id = f"{loop_prefix}_{bb_num}_{method_short}_{seq_idx:04d}"
+                batch_num = batch_num_from_header(entry["header"])
+                design_id = f"{loop_prefix}_{bb_num}_{method_short}_{batch_num}"
 
                 yaml_content = YAML_TEMPLATE.format(
-                    target_seq=il13_sequence,
+                    target_seq=IL13_SEQUENCE,
                     binder_seq=binder_seq,
                     template_cif=template_cif,
                 )
@@ -285,7 +209,7 @@ def main():
                     "design_id": design_id,
                     "backbone_id": f"{loop_prefix}_{bb_num}",
                     "mpnn_method": method_short,
-                    "seq_idx": seq_idx,
+                    "batch_num": batch_num,
                     "mpnn_score": mpnn_score,
                     "sequence": binder_seq,
                     "seq_length": len(binder_seq),
@@ -293,7 +217,7 @@ def main():
 
     scores_path = length_dir / "mpnn_scores.csv"
     if all_scores:
-        fieldnames = ["design_id", "backbone_id", "mpnn_method", "seq_idx",
+        fieldnames = ["design_id", "backbone_id", "mpnn_method", "batch_num",
                        "mpnn_score", "sequence", "seq_length"]
         with open(scores_path, "w", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=fieldnames)

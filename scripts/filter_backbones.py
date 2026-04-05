@@ -88,12 +88,6 @@ def main():
         help="Minimum exposed residues required at each terminus.",
     )
 
-    # Parallelism
-    parser.add_argument(
-        "--workers", type=int, default=None,
-        help="Number of parallel workers (default: auto-detect CPU count).",
-    )
-
     args = parser.parse_args()
     binding_residues = [int(r.strip()) for r in args.binding_residues.split(",")]
 
@@ -119,7 +113,7 @@ def main():
         ),
     ]
 
-    pipeline = FilterPipeline(filters, n_workers=args.workers)
+    pipeline = FilterPipeline(filters)
     pipeline.run_directory(
         input_dir=args.input_dir,
         output_csv=args.output_csv,

@@ -1,0 +1,7 @@
+  [   100/20000] 9s elapsed, 1799s remaining, 11.1 struct/s | 0 passing all filters
+  [   200/20000] 18s elapsed, 1782s remaining, 11.1 struct/s | 1 passing all filters
+  [   300/20000] 208s elapsed, 13686s remaining, 1.4 struct/s | 2 passing all filters
+  [   400/20000] 217s elapsed, 10641s remaining, 1.8 struct/s | 2 passing all filters
+  [   500/20000] 226s elapsed, 8813s remaining, 2.2 struct/s | 2 passing all filters
+  [   600/20000] 235s elapsed, 7591s remaining, 2.6 struct/s | 2 passing all filters
+  [   700/20000] 244s elapsed, 6719s remaining, 2.9 struct/s | 3 passing all filters

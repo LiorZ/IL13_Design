@@ -1,11 +1,8 @@
 """FilterPipeline — run all filters on a directory of CIFs and aggregate results."""
 
 import csv
-import multiprocessing as mp
-import os
 import sys
 import time
-from functools import partial
 from pathlib import Path
 
 import pandas as pd
@@ -13,86 +10,15 @@ import pandas as pd
 from .base import BaseFilter, FilterResult
 
 
-def _worker_init(scripts_dir: str, filter_configs: list[tuple[str, dict]]):
-    """Initialize filters in each worker process."""
-    import sys
-    import importlib
-    # Ensure the scripts directory is on the path so 'filters' package resolves
-    if scripts_dir not in sys.path:
-        sys.path.insert(0, scripts_dir)
-    global _worker_filters
-    _worker_filters = []
-    class_map = {
-        "TerminalLoopFilter": "filters.terminal_ss",
-        "OrientationFilter": "filters.orientation",
-        "SolventExposureFilter": "filters.sasa",
-    }
-    for class_name, kwargs in filter_configs:
-        mod = importlib.import_module(class_map[class_name])
-        cls = getattr(mod, class_name)
-        _worker_filters.append(cls(**kwargs))
-
-
-def _worker_run(cif_path: Path) -> dict:
-    """Run all filters on one CIF (executed in worker process)."""
-    row: dict = {"file": cif_path.name}
-    all_passed = True
-    for filt in _worker_filters:
-        result = filt.run(cif_path)
-        prefix = filt.name
-        row[f"{prefix}_pass"] = result.passed
-        row[f"{prefix}_details"] = result.details
-        for k, v in result.metrics.items():
-            row[f"{prefix}_{k}"] = v
-        if not result.passed:
-            all_passed = False
-    row["all_pass"] = all_passed
-    return row
-
-
 class FilterPipeline:
     """Run a list of filters on all CIF files in a directory.
 
     Args:
         filters: List of BaseFilter instances to apply.
-        n_workers: Number of parallel workers (default: CPU count).
     """
 
-    def __init__(self, filters: list[BaseFilter], n_workers: int | None = None):
+    def __init__(self, filters: list[BaseFilter]):
         self.filters = filters
-        self.n_workers = n_workers or os.cpu_count() or 1
-
-    def _get_filter_configs(self) -> list[tuple[str, dict]]:
-        """Serialize filter configs so they can be sent to worker processes."""
-        from .terminal_ss import TerminalLoopFilter
-        from .orientation import OrientationFilter
-        from .sasa import SolventExposureFilter
-
-        configs = []
-        for filt in self.filters:
-            if isinstance(filt, TerminalLoopFilter):
-                configs.append(("TerminalLoopFilter", {
-                    "binder_chain": filt.binder_chain,
-                    "n_terminal": filt.n_terminal,
-                    "min_coil_count": filt.min_coil_count,
-                }))
-            elif isinstance(filt, OrientationFilter):
-                configs.append(("OrientationFilter", {
-                    "binder_chain": filt.binder_chain,
-                    "target_chain": filt.target_chain,
-                    "binding_residues": filt.binding_residues,
-                    "n_terminal": filt.n_terminal,
-                    "ray_radius": filt.ray_radius,
-                    "min_distance": filt.min_distance,
-                }))
-            elif isinstance(filt, SolventExposureFilter):
-                configs.append(("SolventExposureFilter", {
-                    "binder_chain": filt.binder_chain,
-                    "n_terminal_loop": filt.n_terminal_loop,
-                    "rsasa_threshold": filt.rsasa_threshold,
-                    "min_exposed_count": filt.min_exposed_count,
-                }))
-        return configs
 
     def run_single(self, cif_path: Path) -> dict:
         """Run all filters on one CIF and return a flat dict of results."""
@@ -118,7 +44,7 @@ class FilterPipeline:
         output_csv: Path | None = None,
         glob_pattern: str = "*.cif",
     ) -> pd.DataFrame:
-        """Run all filters on every CIF in a directory using multiprocessing.
+        """Run all filters on every CIF in a directory.
 
         Writes results incrementally to CSV so progress is not lost on
         interruption. Prints progress every 100 structures.
@@ -138,10 +64,6 @@ class FilterPipeline:
             return pd.DataFrame()
 
         total = len(cif_files)
-        print(f"Processing {total} structures with {self.n_workers} workers", flush=True)
-
-        filter_configs = self._get_filter_configs()
-        scripts_dir = str(Path(__file__).resolve().parent.parent)
         rows = []
         csv_writer = None
         csv_file = None
@@ -149,41 +71,34 @@ class FilterPipeline:
         t0 = time.time()
 
         try:
-            with mp.Pool(
-                processes=self.n_workers,
-                initializer=_worker_init,
-                initargs=(scripts_dir, filter_configs),
-            ) as pool:
-                for i, row in enumerate(
-                    pool.imap_unordered(_worker_run, cif_files, chunksize=64)
-                ):
-                    rows.append(row)
+            for i, cif_path in enumerate(cif_files):
+                row = self.run_single(cif_path)
+                rows.append(row)
 
-                    # Incremental CSV write
-                    if output_csv is not None:
-                        if not header_written:
-                            output_csv.parent.mkdir(parents=True, exist_ok=True)
-                            csv_file = open(output_csv, "w", newline="")
-                            csv_writer = csv.DictWriter(csv_file, fieldnames=row.keys())
-                            csv_writer.writeheader()
-                            header_written = True
-                        csv_writer.writerow(row)
-                        csv_file.flush()
+                # Incremental CSV write
+                if output_csv is not None:
+                    if not header_written:
+                        output_csv.parent.mkdir(parents=True, exist_ok=True)
+                        csv_file = open(output_csv, "w", newline="")
+                        csv_writer = csv.DictWriter(csv_file, fieldnames=row.keys())
+                        csv_writer.writeheader()
+                        header_written = True
+                    csv_writer.writerow(row)
+                    csv_file.flush()
 
-                    # Progress
-                    count = i + 1
-                    if count % 500 == 0 or count == total:
-                        elapsed = time.time() - t0
-                        rate = count / elapsed
-                        eta = (total - count) / rate if rate > 0 else 0
-                        n_pass = sum(1 for r in rows if r["all_pass"])
-                        print(
-                            f"  [{count:>6d}/{total}] "
-                            f"{elapsed:.0f}s elapsed, {eta:.0f}s remaining, "
-                            f"{rate:.1f} struct/s | "
-                            f"{n_pass} passing all filters",
-                            flush=True,
-                        )
+                # Progress
+                if (i + 1) % 100 == 0 or (i + 1) == total:
+                    elapsed = time.time() - t0
+                    rate = (i + 1) / elapsed
+                    eta = (total - i - 1) / rate if rate > 0 else 0
+                    n_pass = sum(1 for r in rows if r["all_pass"])
+                    print(
+                        f"  [{i+1:>6d}/{total}] "
+                        f"{elapsed:.0f}s elapsed, {eta:.0f}s remaining, "
+                        f"{rate:.1f} struct/s | "
+                        f"{n_pass} passing all filters",
+                        flush=True,
+                    )
         finally:
             if csv_file is not None:
                 csv_file.close()

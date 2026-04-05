@@ -8,7 +8,7 @@ This document covers the Boltz-2 refolding step that follows MPNN inverse foldin
 
 - MPNN outputs (fasta, \*.fa, \*.fasta) extracted locally at 
 - Boltz YAML files generated at `boltz_inputs/` (via `scripts/generate_boltz_yamls.py`)
-- Target CIF: `targets/IL13_AF3.cif` (IL-13, AlphaFold3 predicted structure)
+- Target CIF: `targets/4i77.cif` (IL-13 receptor complex, PDB 4I77)
 - Vast.ai account with SSH key at `~/.ssh/id_vastai`
 
 ---
@@ -23,16 +23,16 @@ This was the final step of `MPNN_STEP.md` — run `scripts/generate_boltz_yamls.
 sequences:
 - protein:
     id: A
-    sequence: <IL-13 target, parsed from target CIF>
+    sequence: <IL-13 target, 97 residues>
     msa: empty
 - protein:
     id: B
     sequence: <designed binder, ~55-70 residues>
     msa: empty
 templates:
-- cif: /root/IL13_AF3.cif
+- cif: /root/4i77.cif
   chain_id: A
-  template_id: A
+  template_id: C
 ```
 
 #### Critical: Boltz Template Chain Mapping
@@ -42,17 +42,17 @@ The `templates:` section maps a CIF file chain onto a YAML-defined protein chain
 | Field | Meaning | Value | Why |
 |---|---|---|---|
 | `chain_id` | Which **YAML** protein chain receives the template | `A` | The IL-13 target (chain A in our YAML) gets the structural template |
-| `template_id` | Which chain **in the CIF file** to extract as template | `A` | In IL13_AF3.cif, IL-13 is `label_asym_id: A` |
+| `template_id` | Which chain **in the CIF file** to extract as template | `C` | In 4i77.cif, IL-13 is `label_asym_id: C` (PDB `auth_asym_id: Z`) |
 
 **Common mistakes to avoid:**
 - `chain_id` is NOT a CIF chain — it refers to the `id:` field in the `sequences:` section of the YAML
 - `template_id` is NOT a YAML chain — it refers to the `label_asym_id` in the CIF file
-- Boltz uses `label_asym_id`. In IL13_AF3.cif, IL-13 is chain A
+- Boltz uses `label_asym_id` (A, B, C), NOT `auth_asym_id` (H, L, Z). In 4i77.cif: A=heavy chain (221 res), B=light chain (221 res), C=IL-13 (97 res)
 - Do NOT template the binder — only the target gets a template. The binder must be predicted from sequence alone for genuine confidence metrics
 
 #### CIF Path
 
-The YAML hardcodes `cif: /root/IL13_AF3.cif`. This is the path on the Vast.ai instance where IL13_AF3.cif must be uploaded. Adjust if using a different compute environment.
+The YAML hardcodes `cif: /root/4i77.cif`. This is the path on the Vast.ai instance where 4i77.cif must be uploaded. Adjust if using a different compute environment.
 
 #### Output
 
@@ -112,12 +112,12 @@ ssh -i ~/.ssh/id_vastai -p <port> root@<host>
 #### Upload Target CIF
 
 ```bash
-scp -i ~/.ssh/id_vastai -P <port> targets/IL13_AF3.cif root@<host>:/root/IL13_AF3.cif
+scp -i ~/.ssh/id_vastai -P <port> targets/4i77.cif root@<host>:/root/4i77.cif
 ```
 
 **Verify the upload** — truncated transfers are common over Vast.ai SSH:
 ```bash
-ssh -i ~/.ssh/id_vastai -p <port> root@<host> 'wc -c /root/IL13_AF3.cif'
+ssh -i ~/.ssh/id_vastai -p <port> root@<host> 'wc -c /root/4i77.cif'
 # Expected: ~850KB (850xxx bytes). If much smaller, re-upload.
 ```
 
@@ -327,9 +327,9 @@ After refolding, the typical pipeline continues with analysis. see REFOLDING_ANA
 
 1. **Boltz template `chain_id` vs `template_id` confusion**: These fields are unintuitive. `chain_id` = YAML chain, `template_id` = CIF chain. Getting them backwards causes either "chain not found" errors or silent misalignment. Read Boltz source `schema.py` lines 1640-1700 if in doubt.
 
-2. **IL13_AF3.cif chain naming**: Boltz uses `label_asym_id`. In IL13_AF3.cif, IL-13 is chain A.
+2. **4i77.cif chain naming**: PDB `auth_asym_id` (H, L, Z) differs from mmCIF `label_asym_id` (A, B, C). Boltz uses `label_asym_id`. IL-13 is chain C (label) / chain Z (auth).
 
-3. **CIF upload truncation**: SCP over Vast.ai can silently truncate files. Always verify file size after upload (`wc -c` on the remote file). A much smaller file than expected means truncated transfer.
+3. **CIF upload truncation**: SCP over Vast.ai can silently truncate files. Always verify file size after upload. 4i77.cif should be ~850KB. A 261KB file means truncated transfer.
 
 4. **Instance reliability**: Vast.ai instances can die mid-run. The first attempt crashed at 250/582 batches. Solutions:
    - Monitor periodically (check process count + prediction count)

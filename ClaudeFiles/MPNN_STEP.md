@@ -9,7 +9,7 @@ This document covers the full pipeline from filtered backbone scaffolds to Boltz
 ### Prerequisites
 
 - Passing backbone CIFs from the filtering step (e.g. `Length_55/passing/*.cif`)
-- Target structure: `IL13_AF3.cif` (IL-13, AlphaFold3 predicted structure)
+- Target structure: `4i77.cif` (IL-13, chain C in PDB / chain Z in Boltz convention)
 - Enhanced MPNN weights: `models/enhanced_mpnn_step_80000.pt` (local, checked into repo)
 - Vast.ai account with SSH key at `~/.ssh/id_vastai`
 
@@ -35,15 +35,14 @@ All three models use `--is_legacy_weights True`. The `_020` suffix means the 0.2
 | `--structure_noise` | 0.15 | Gaussian noise level |
 | `--temperature` | 0.1 | Sampling temperature |
 | `--fixed_chains` | B | Keep IL-13 target fixed, design only chain A (binder) |
-| `--fixed_residues` | `"A1"` | Fix leading Cysteine on chain A (cyclic disulfide constraint) |
-| `--omit` | `'["CYS"]'` | Prevent cysteine at any designed position (only the fixed A1 Cys is allowed) |
+| `--fixed_residues` | (not used) | The leading Cysteine on chain A should be kept fixed. This was NOT done in Campaign 5 — use `--fixed_residues "A1"` in future runs |
 
 **Important**: Do NOT use `--designed_chains` and `--fixed_chains` together — they conflict. Use only `--fixed_chains B` and Foundry will automatically design all non-fixed chains.
 
 #### Chain Assignment
 
 - **Chain A** = designed binder (cyclic, ~55-70 residues). Position 1 must be Cysteine (cyclic disulfide constraint).
-- **Chain B** = IL-13 target (parsed from target CIF, always fixed)
+- **Chain B** = IL-13 target (97 residues, always fixed)
 
 #### Vast.ai Instance Setup
 
@@ -75,7 +74,7 @@ All three models use `--is_legacy_weights True`. The `_020` suffix means the 0.2
    scp -i ~/.ssh/id_vastai -P <port> Length_55/passing/*.cif root@<ip>:/workspace/backbones/
 
    # Upload target structure
-   scp -i ~/.ssh/id_vastai -P <port> targets/IL13_AF3.cif root@<ip>:/workspace/backbones/
+   scp -i ~/.ssh/id_vastai -P <port> targets/4i77.cif root@<ip>:/workspace/backbones/
 
    # Upload Enhanced MPNN weights
    scp -i ~/.ssh/id_vastai -P <port> ../models/enhanced_mpnn_step_80000.pt root@<ip>:/workspace/checkpoints/
@@ -116,7 +115,7 @@ Typical runtime: ~45-55 minutes for 155 backbones x 3 models on a single RTX 309
 └── enhanced/        # 155 .fa + 1550 .cif
 ```
 
-Each `.fa` file contains 10 sequences. FASTA headers include `sequence_recovery=` scores (and `ligand_interface_sequence_recovery=` for Enhanced MPNN). The sequences are concatenated chain A + chain B without separator — the script splits them using the first 11 residues of the target sequence parsed from the CIF file.
+Each `.fa` file contains 10 sequences. FASTA headers include `sequence_recovery=` scores (and `ligand_interface_sequence_recovery=` for Enhanced MPNN). The sequences are concatenated chain A + chain B without separator — the target (IL-13) always starts with `TALRELIEELV`.
 
 #### Downloading Results
 
@@ -136,12 +135,11 @@ After downloading and extracting the MPNN outputs locally, generate Boltz-2 pred
 
 #### What the Script Does
 
-1. Parses the target sequence from the CIF file specified by `--target-cif` (default: `targets/IL13_AF3.cif`)
-2. Reads all `.fa` files from `mpnn_outputs/{proteinmpnn,solublempnn,enhanced}/`
-3. For each sequence, splits the concatenated FASTA into binder + target using the first 11 residues of the parsed target sequence as a marker
-4. Verify binder position 1 to Cysteine (cyclic disulfide constraint)
-5. Writes a Boltz-2 YAML per sequence with the IL-13 target templated on IL13_AF3.cif
-6. Outputs `mpnn_scores.csv` with all design IDs, sequences, and recovery scores
+1. Reads all `.fa` files from `mpnn_outputs/{proteinmpnn,solublempnn,enhanced}/`
+2. For each sequence, splits the concatenated FASTA into binder + target by finding the `TALRELIEELV` marker
+3. Verify binder position 1 to Cysteine (cyclic disulfide constraint)
+4. Writes a Boltz-2 YAML per sequence with the IL-13 target templated on 4i77 chain Z
+5. Outputs `mpnn_scores.csv` with all design IDs, sequences, and recovery scores
 
 #### YAML Format
 
@@ -149,20 +147,20 @@ After downloading and extracting the MPNN outputs locally, generate Boltz-2 pred
 sequences:
 - protein:
     id: A
-    sequence: <IL-13 target, parsed from target CIF>
+    sequence: <IL-13 target, 97 residues>
     msa: empty
 - protein:
     id: B
     sequence: <designed binder, ~64-70 residues>
     msa: empty
 templates:
-- cif: /root/IL13_AF3.cif
-  chain_id: A
+- cif: /root/4i77.cif
+  chain_id: Z
   template_id: A
 ```
 
 Key design choices:
-- **Chain A = target** (IL-13) with structural template from IL13_AF3.cif mapped to it
+- **Chain A = target** (IL-13) with structural template from 4i77 chain Z mapped to it
 - **Chain B = binder** with NO template — Boltz-2 must predict the complex from sequence alone
 - `msa: empty` for both chains — no MSA search, pure sequence-based prediction
 - This is the "independent refolding" approach: the binder has no structural prior, so confidence metrics (ipTM, ipSAE) reflect genuine predicted binding, not self-fulfilling template bias
@@ -188,7 +186,7 @@ Outputs:
 
 #### Template CIF Path
 
-The YAML hardcodes `cif: /root/IL13_AF3.cif` — this is the path on the Vast.ai Boltz instance where the target CIF must be uploaded before running predictions. Adjust if using a different compute environment.
+The YAML hardcodes `cif: /root/4i77.cif` — this is the path on the Vast.ai Boltz instance where the target CIF must be uploaded before running predictions. Adjust if using a different compute environment.
 
 ---
 

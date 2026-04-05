@@ -1,0 +1,6 @@
+
+Chn1 Chn2  PAE Dist  Type   ipSAE    ipSAE_d0chn ipSAE_d0dom  ipTM_af  ipTM_d0chn     pDockQ     pDockQ2    LIS       n0res  n0chn  n0dom   d0res   d0chn   d0dom  nres1   nres2   dist1   dist2  Model
+A    B     10   10   asym  0.507472    0.698626    0.696397    0.799    0.698626      0.3054     0.6121     0.4757      84    181    179    3.29    5.01    4.99     95      84      22      27   Length_80/refinement_refolding/boltz_outputs/predictions/loop80_b2_14368_protmpnn_b19_d77/loop80_b2_14368_protmpnn_b19_d77_model_0
+B    A     10   10   asym  0.508924    0.661765    0.652130    0.824    0.661765      0.3054     0.6839     0.5302      97    181    173    3.59    5.01    4.90     76      97      27      22   Length_80/refinement_refolding/boltz_outputs/predictions/loop80_b2_14368_protmpnn_b19_d77/loop80_b2_14368_protmpnn_b19_d77_model_0
+A    B     10   10   max   0.508924    0.698626    0.696397    0.824    0.698626      0.3054     0.6839     0.5029      97    181    179    3.59    5.01    4.99     97      84      22      27   Length_80/refinement_refolding/boltz_outputs/predictions/loop80_b2_14368_protmpnn_b19_d77/loop80_b2_14368_protmpnn_b19_d77_model_0
+

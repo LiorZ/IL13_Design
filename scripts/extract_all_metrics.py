@@ -18,6 +18,7 @@ Usage:
 import argparse
 import json
 import math
+import re
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -290,7 +291,16 @@ def build_scaffold_map(scaffolds_dir: Path, prefix: str,
             if bb_id in all_cifs:
                 scaffold_map[bb_id] = all_cifs[bb_id]
                 continue
-            # Try matching by trailing number
+            # Try batch-prefixed match: loop80_b1_00115 -> batch1_design_00115
+            batch_match = re.search(r"_b(\d+)_(\d{5})$", bb_id)
+            if batch_match:
+                batch_num = batch_match.group(1)
+                design_num = batch_match.group(2)
+                batch_stem = f"batch{batch_num}_design_{design_num}"
+                if batch_stem in all_cifs:
+                    scaffold_map[bb_id] = all_cifs[batch_stem]
+                    continue
+            # Try matching by trailing number (fallback)
             for stem, path in all_cifs.items():
                 if stem.endswith(number):
                     scaffold_map[bb_id] = path
